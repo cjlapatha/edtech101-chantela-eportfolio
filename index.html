@@ -29,9 +29,21 @@ nav a[aria-current]{background:#fff}
 nav b{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#fff;font-size:14px}
 nav a[aria-current] b{background:var(--c)}
 #t1{border-bottom:5px solid #fff}#t2{border-bottom:5px solid var(--sky)}
-@media(min-width:900px){header{position:sticky;top:0}#t2{flex-wrap:wrap;gap:3px 4px}#t2 a{padding:3px 10px 3px 7px;gap:5px;font-size:14px}}
+.mb{display:none}
+@media(max-width:899px){header{position:sticky;top:0;padding:0;border-bottom:5px solid var(--sky)}
+.mb{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;color:#fff}
+#here{font:600 19px/1.15 Fredoka,sans-serif;overflow-wrap:anywhere}
+#mbtn{flex:none;display:flex;align-items:center;gap:9px;min-height:44px;padding:4px 18px;border:0;border-radius:99px;background:#ffd23f;color:var(--ink);font:800 17px/1 Nunito,sans-serif;cursor:pointer}#mbtn:focus-visible{outline-color:#fff}
+#mbtn path{transition:transform .2s;transform-origin:12px 12px}[aria-expanded=true] .m1{transform:translateY(6px) rotate(45deg)}[aria-expanded=true] .m2{opacity:0}[aria-expanded=true] .m3{transform:translateY(-6px) rotate(-45deg)}
+#menu{display:none;position:absolute;inset:100% 0 auto;margin-top:5px;background:var(--ink);padding:4px 12px 20px;max-height:calc(100dvh - 65px);overflow-y:auto;overscroll-behavior:contain}
+.open #menu{display:block}.open::before{content:"";position:fixed;inset:0;background:#2b2350aa;z-index:-1}
+#menu nav,#t1,#t2{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:8px;padding:0;border:0;overflow:visible}
+#menu h2{color:#fff;font-size:18px;margin:14px 0 8px}
+#menu a{border-radius:14px;transform:none;opacity:1;line-height:1.2;min-height:48px}#menu a[aria-current]{box-shadow:inset 0 0 0 4px var(--c)}}
+@media(min-width:900px){#menu h2{display:none}header{position:sticky;top:0}#t2{flex-wrap:wrap;gap:3px 4px}#t2 a{padding:3px 10px 3px 7px;gap:5px;font-size:14px}}
 </style>
-<header><nav id="t1" aria-label="Pages"></nav><nav id="t2" aria-label="Reflection topics"></nav></header>
+<header id="hd"><div class="mb"><span id="here"></span><button id="mbtn" type="button" aria-expanded="false" aria-controls="menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" aria-hidden="true"><path class="m1" d="M4 6h16"/><path class="m2" d="M4 12h16"/><path class="m3" d="M4 18h16"/></svg><span id="mtxt">Menu</span></button></div>
+<div id="menu"><h2>Pages</h2><nav id="t1" aria-label="Pages"></nav><h2>Topics</h2><nav id="t2" aria-label="Reflection topics"></nav></div></header>
 <main id="main" tabindex="-1" style="outline:0"></main>
 
 <style>
@@ -106,6 +118,8 @@ thead{display:none}tr{display:block;padding-block:8px;border-bottom:3px dotted v
 .stk a.on{background:var(--c);border:4px solid #fff;box-shadow:0 0 0 3px var(--ink);transform:rotate(-4deg)}.stk svg{width:60%}
 .won-note{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;background:#ffd23f;border:4px solid var(--ink);border-radius:22px;padding:12px 18px;font-weight:800}.won-note svg{width:52px}.won-note p{margin:0;flex:1 1 200px}.won-note .btn{background:#fff;margin:0}
 #cert{padding:0;width:min(640px,94vw);background:#ffd23f}#cert div{margin:14px;border:4px dashed var(--ink);border-radius:14px;background:#fff;padding:26px 20px;text-align:center;display:grid;gap:14px;justify-items:center}#cert p{margin:0}#cert h2{font-size:clamp(28px,6vw,40px);color:var(--ink)}#cert .mini{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0;border:0;padding:0}#cert .mini svg{width:42px}
+.boom{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9}
+#cert[open]{animation:pop-in .5s cubic-bezier(.3,1.7,.5,1)}#cert .mini svg{animation:pop-in .5s cubic-bezier(.3,2,.5,1) backwards;animation-delay:calc(.3s + var(--i)*.09s)}@keyframes pop-in{from{transform:scale(0) rotate(-25deg)}}
 .game{background:#fff;border:4px solid var(--ink);border-radius:26px;overflow:hidden}
 .bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;justify-content:space-between;padding:12px 18px;border-bottom:4px solid var(--ink)}.bar p{margin:0}
 .game .btn,.again{margin:0;font:inherit;font-weight:800;color:inherit;cursor:pointer}.again{justify-self:start;background:#fff}
@@ -337,7 +351,23 @@ ${p.html?p.html():''}<div class="pn">${a?`<a class="btn" href="#${a.id}">Back: $
 /* ============ COLORING GAME: scribble the line art away to show the colors, then the reflection ============ */
 const STAR=ic('star').replace('class="ic"','class="ic st"');
 const done=new Set;try{JSON.parse(localStorage.getItem('colored')||'[]').forEach(x=>TOPICS.some(t=>t.id===x)&&done.add(x))}catch{}
-const cert=()=>$('cert').showModal();
+/* Confetti: one burst when a picture is colored, waves of pieces and stars for the certificate */
+let raf=0,cf=null;
+const confetti=(big,at)=>{if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+cancelAnimationFrame(raf);cf?.remove();cf=document.createElement('canvas');cf.className='boom';cf.setAttribute('aria-hidden','true');(big?$('cert'):document.body).append(cf);
+const W=innerWidth,H=innerHeight,d=Math.min(devicePixelRatio||1,2),x=cf.getContext('2d');cf.width=W*d;cf.height=H*d;
+const P=[],rnd=(a,b)=>a+Math.random()*(b-a),star=new Path2D('M0-10 3-4 10-3 5 2 6 9 0 6-6 9-5 2-10-3-3-4z');
+const burst=(X,Y,n,a,spread,v)=>{for(let i=0;i<n;i++){const t=a+rnd(-spread,spread),k=rnd(.45,1)*v;P.push({x:X,y:Y,u:Math.cos(t)*k,v:Math.sin(t)*k,r:rnd(0,6),w:rnd(-9,9),s:rnd(.8,1.5),c:INK[i%7],k:big&&i%4===0?2:i%3===0?1:0})}};
+const up=-Math.PI/2,pw=Math.min(1150,H*1.25);
+const waves=big?[0,.45,.9,1.5,2.1].map((t,i)=>[t,()=>{burst(0,H*.85,36,up+.45,.35,pw);burst(W,H*.85,36,up-.45,.35,pw);if(i%2===0)burst(W/2,H*.25,40,0,Math.PI,480)}]):[[0,()=>burst(at[0],at[1],90,up,1.5,680)]];
+let t0=0,prev=0;const life=big?6:3;
+const step=now=>{t0||=now;const t=(now-t0)/1e3,dt=Math.min(.04,prev?(now-prev)/1e3:0);prev=now;while(waves.length&&t>=waves[0][0])waves.shift()[1]();
+x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,W,H);x.globalAlpha=Math.min(1,(life-t)/.6);
+for(const p of P){p.u*=1-1.3*dt;p.v+=(900-p.v*1.6)*dt;p.x+=p.u*dt;p.y+=p.v*dt;p.r+=p.w*dt;if(p.y>H+30)continue;
+x.save();x.translate(p.x,p.y);x.rotate(p.r);x.scale(p.s,p.s);x.fillStyle=p.c;if(p.k===2){x.strokeStyle='#2b2350';x.lineWidth=2;x.fill(star);x.stroke(star)}else if(p.k){x.beginPath();x.arc(0,0,4.5,0,7);x.fill()}else{x.scale(1,Math.cos(p.r*1.7));x.fillRect(-4,-7,8,14)}x.restore()}
+if(t<life)raf=requestAnimationFrame(step);else{cf.remove();cf=null}};
+raf=requestAnimationFrame(step)};
+const cert=()=>{$('cert').showModal();confetti(true)};
 const save=()=>{try{localStorage.setItem('colored',JSON.stringify([...done]))}catch{}};
 const color=p=>{
 const pad=$('pad'),cv=$('cv'),x=cv.getContext('2d'),S=270,G=9,R=24;let hit,last,over;
@@ -347,7 +377,7 @@ const w=pad.clientWidth,h=pad.clientHeight,d=Math.min(devicePixelRatio||1,2);cv.
 const im=new Image,line=D[p.ic].replace(/fill="#(?!2b2350)\w+"/g,'fill="#fff"').replace(/stroke="#\w+"/g,'stroke="#2b2350"');
 im.onload=()=>{x.globalCompositeOperation='source-atop';x.drawImage(im,(w-S)/2,(h-S)/2,S,S)};
 im.src='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="540" height="540" viewBox="0 0 120 120" fill="none" stroke="#2b2350" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">${line}</svg>`)};
-const win=()=>{const fresh=!done.has(p.id);over=true;done.add(p.id);save();pad.classList.add('won');setTimeout(()=>{if(!cv.isConnected)return;open(true);if(fresh){$('wn').hidden=false;$('wn').innerHTML=`${ic('star')}<p>You earned a star! ${done.size} of 11 collected.</p><a class="btn" href="#home">See my stickers</a>`;if(done.size===11)cert()}},1100)};
+const win=()=>{const fresh=!done.has(p.id);over=true;done.add(p.id);save();pad.classList.add('won');{const b=pad.getBoundingClientRect();confetti(false,[b.left+b.width/2,Math.min(innerHeight*.8,Math.max(80,b.top+b.height/2))])}setTimeout(()=>{if(!cv.isConnected)return;open(true);if(fresh){$('wn').hidden=false;$('wn').innerHTML=`${ic('star')}<p>You earned a star! ${done.size} of 11 collected.</p><a class="btn" href="#home">See my stickers</a>`;if(done.size===11)cert()}},1100)};
 const rub=e=>{if(!last||over)return;const b=cv.getBoundingClientRect(),q=[e.clientX-b.left,e.clientY-b.top],[a,c]=last;
 x.globalCompositeOperation='destination-out';x.lineCap='round';
 for(let i=0;i<16;i++){const t=Math.random()*6.3,m=Math.sqrt(Math.random())*R,u=Math.cos(t)*m,v=Math.sin(t)*m;x.lineWidth=5+Math.random()*7;x.beginPath();x.moveTo(a+u,c+v);x.lineTo(q[0]+u,q[1]+v+.1);x.stroke()}
@@ -360,9 +390,15 @@ $('skip').onclick=()=>open(true);$('again').onclick=()=>{start();$('skip').focus
 done.has(p.id)?open():start()};
 $('t1').innerHTML=PAGES.map(p=>`<a href="#${p.id}" style="--c:${p.c}">${p.tab}</a>`).join('');
 $('t2').innerHTML=TOPICS.map(p=>`<a href="#${p.id}" style="--c:${p.c}"><b>${p.no}</b>${p.tab}</a>`).join('');
-$('who').textContent=$('sign').textContent=NAME;$('mini').innerHTML=TOPICS.map(t=>ic(t.ic)).join('');$('certx').onclick=()=>$('cert').close();
+$('who').textContent=$('sign').textContent=NAME;$('mini').innerHTML=TOPICS.map((t,i)=>ic(t.ic).replace('<svg ',`<svg style="--i:${i}" `)).join('');$('certx').onclick=()=>$('cert').close();
+const menu=(on,back)=>{$('hd').classList.toggle('open',on);$('mbtn').setAttribute('aria-expanded',on);$('mtxt').textContent=on?'Close':'Menu';document.body.style.overflow=on?'hidden':'';if(back)$('mbtn').focus()};
+$('mbtn').onclick=()=>{const on=!$('hd').classList.contains('open');menu(on);if(on)$('menu').scrollTop=0};
+$('menu').onclick=e=>{if(e.target.closest('a'))menu(false)};
+addEventListener('click',e=>{if($('hd').classList.contains('open')&&(e.target===$('hd')||!$('hd').contains(e.target)))menu(false)});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('hd').classList.contains('open'))menu(false,true)});
+matchMedia('(min-width:900px)').addEventListener('change',()=>menu(false));
 const show=first=>{const p=ALL.find(x=>'#'+x.id===location.hash)||ALL[0];
-$('main').innerHTML=p.id==='home'?home():page(p);if(p.no!=null)color(p);
+$('main').innerHTML=p.id==='home'?home():page(p);if(p.no!=null)color(p);$('here').textContent=p.no!=null?`${p.no}. ${p.tab}`:p.id==='home'?'EDTECH 101':p.tab;
 for(const l of document.querySelectorAll('nav a')){const on=l.hash==='#'+p.id;on?l.setAttribute('aria-current','page'):l.removeAttribute('aria-current');if(on){const n=l.parentNode;n.scrollLeft=l.offsetLeft-n.offsetLeft-n.clientWidth/2+l.offsetWidth/2}}
 if(first!==true){scrollTo(0,0);$('main').focus({preventScroll:true})}};
 addEventListener('hashchange',show);show(true);
